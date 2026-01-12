@@ -11,7 +11,16 @@ This project is built using *Flask, HTML, CSS*, and an external music API.
 - 🎶 Fetch music data using Saavn API  
 - 📄 Multiple pages (Home, Search, About)  
 - ⚡ Fast and lightweight Flask backend  
-- 🎨 Simple and clean UI with HTML & CSS  
+- 🎨 Simple and clean UI with HTML & CSS
+
+---
+## 🔗 Live Demo
+
+👉 **Demo URL:** https://melodymine-gnk3.onrender.com  
+> ⚠️ **Note:**  
+> This project is hosted on **Render (Free Tier)**.  
+> The server may take **30–60 seconds to start** if it has been idle.  
+> Please wait a moment after opening the link.
 
 ---
 
