@@ -1,12 +1,33 @@
 
 from flask import Flask, render_template, request
 import requests as req
+import time
 
 app = Flask(__name__)
+
+# Store search results temporarily
+song_cache = {}
+
+# Cache duration: 5 minutes
+CACHE_DURATION = 300
 
 
 # Function to search songs
 def get_songs(query):
+
+    query = query.strip().lower()
+
+    # Check whether results are already cached
+    if query in song_cache:
+
+        cached_songs, cache_time = song_cache[query]
+
+        if time.time() - cache_time < CACHE_DURATION:
+            print("Returning cached songs:", query)
+            return cached_songs, None
+
+        # Remove expired cache
+        del song_cache[query]
 
     url = "https://saavn.sumit.co/api/search/songs"
 
@@ -24,7 +45,16 @@ def get_songs(query):
             timeout=20
         )
 
-        # Check API response
+        # Handle rate limit separately
+        if result.status_code == 429:
+            print("Saavn API rate limit reached.")
+
+            return [], (
+                "Music service is temporarily busy. "
+                "Please wait a while and try again."
+            )
+
+        # Check other HTTP errors
         result.raise_for_status()
 
         # Convert response into JSON
@@ -33,24 +63,29 @@ def get_songs(query):
         # Extract songs
         songs = all_json.get("data", {}).get("results", [])
 
-        return songs if isinstance(songs, list) else []
+        if not isinstance(songs, list):
+            return [], "Unexpected response from music service."
+
+        # Save successful results in cache
+        song_cache[query] = (songs, time.time())
+
+        return songs, None
 
     except req.exceptions.Timeout:
         print("Music API request timed out.")
-        return []
+        return [], "Music service is taking too long to respond."
 
     except req.exceptions.RequestException as e:
         print("API request error:", e)
-        return []
+        return [], "Unable to connect to the music service. Try again later."
 
     except ValueError as e:
         print("Invalid JSON response:", e)
-        print("API response:", result.text[:500])
-        return []
+        return [], "Music service returned an invalid response."
 
     except (AttributeError, TypeError) as e:
         print("Unexpected API response format:", e)
-        return []
+        return [], "Something went wrong while loading songs."
 
 
 # Home page
@@ -75,12 +110,10 @@ def search():
             error="Please enter a song name."
         )
 
-    songs = get_songs(query)
+    songs, error = get_songs(query)
 
-    error = None
-
-    if not songs:
-        error = "No songs found or music service is temporarily unavailable. Please try again."
+    if not songs and not error:
+        error = "No songs found. Try another song."
 
     return render_template(
         'search.html',
